@@ -37,6 +37,73 @@ If it persists, [open an issue](https://github.com/clegginabox/salience-macos/is
 
 That's a bug — please [open an issue](https://github.com/clegginabox/salience-macos/issues) with a screenshot or copy of the request details.
 
+## Local data can't be opened {#data-unreadable}
+
+Salience encrypts its local data with a key it keeps in your keychain. The data is `salience.db`: projects, pages, layouts, timer history and connector credentials. This screen means the file is there, but your keychain has no key that opens it. Salience leaves the file untouched.
+
+It usually follows a change underneath the keychain:
+
+- **macOS:** the login keychain was reset, for example by resetting your password rather than changing it. macOS keeps the old keychain as `login_renamed_1.keychain-db`.
+- **Linux:** a different Secret Service answered, for example GNOME Keyring in one desktop session and KWallet in another, or the wallet was recreated.
+- The keychain entry was deleted, or the data folder was copied from another machine.
+
+Quit Salience, then do one of the following.
+
+### Restore the original key
+
+Find the keychain that still has the entry for service `clegginabox.salience`, account `db-encryption-key`. Copy the key into the keychain Salience uses now. Salience accepts the key as 64 hex characters.
+
+**macOS**, from a renamed login keychain:
+
+```bash
+security unlock-keychain ~/Library/Keychains/login_renamed_1.keychain-db
+security find-generic-password -s clegginabox.salience -a db-encryption-key -g \
+  ~/Library/Keychains/login_renamed_1.keychain-db 2>&1 | grep '^password:'
+```
+
+- `password: "…"` with 64 hex characters inside the quotes: those characters are the key.
+- `password: 0x…`: a key written by an older version as raw bytes. The key is the 64 hex digits after `0x`.
+
+Write it to your current login keychain:
+
+```bash
+security add-generic-password -U -s clegginabox.salience -a db-encryption-key -w '<64 hex characters>'
+```
+
+When Salience next starts, macOS asks whether it may use the item. Choose **Always Allow**.
+
+**Linux:** log in to the desktop session where Salience last worked, so that its keyring answers, and read the key:
+
+```bash
+secret-tool lookup service clegginabox.salience username db-encryption-key
+```
+
+If that prints 64 hex characters, that is the key. If it prints unreadable bytes, the key was written by an older version as raw bytes; add `| xxd -p -c 64` to the command to get it as hex.
+
+Then, in the session where Salience can't open its data, store it:
+
+```bash
+printf %s '<64 hex characters>' | secret-tool store --label='Salience database key' \
+  service clegginabox.salience username db-encryption-key target default application rust-keyring
+```
+
+Start Salience again.
+
+### Start fresh
+
+If the original key is gone, the data can't be recovered. Move the files aside rather than deleting them, in case the key turns up later:
+
+```bash
+# macOS
+cd "$HOME/Library/Application Support/clegginabox.salience"
+# Linux
+cd ~/.local/share/clegginabox.salience
+
+mkdir -p unreadable && mv salience.db* unreadable/
+```
+
+Start Salience again. It begins with no projects, pages or connected accounts. To go back to the old data, restore its key as above and move the files back.
+
 ## Reset everything
 
 To start clean (this deletes all credentials, projects, and preferences):
