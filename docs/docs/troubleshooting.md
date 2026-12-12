@@ -99,10 +99,13 @@ cd "$HOME/Library/Application Support/clegginabox.salience"
 # Linux
 cd ~/.local/share/clegginabox.salience
 
-mkdir -p unreadable && mv salience.db* unreadable/
+dest="unreadable-$(date +%Y%m%d-%H%M%S)"
+mkdir "$dest" && mv salience.db* "$dest/"
 ```
 
-Start Salience again. It begins with no projects, pages or connected accounts. To go back to the old data, restore its key as above and move the files back.
+Each run moves the files into a new folder, so repeating it never overwrites an earlier copy.
+
+Start Salience again. It begins with no projects, pages or connected accounts. To go back to the old data, restore its key as above and move the files from that folder back.
 
 ## Reset everything
 
